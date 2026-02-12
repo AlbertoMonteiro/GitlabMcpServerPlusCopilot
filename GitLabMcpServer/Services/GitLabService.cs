@@ -1,6 +1,4 @@
-using System.Net.Http.Json;
 using System.Text;
-using System.Text.Json;
 using GitLabMcpServer.Models;
 using Microsoft.Extensions.Logging;
 
@@ -11,31 +9,15 @@ namespace GitLabMcpServer.Services;
 /// </summary>
 public sealed class GitLabService
 {
-    private readonly HttpClient _httpClient;
+    private readonly IGitLabApi _gitLabApi;
     private readonly ILogger<GitLabService> _logger;
-    private readonly GitLabConfiguration _configuration;
 
     public GitLabService(
-        HttpClient httpClient,
-        GitLabConfiguration configuration,
+        IGitLabApi gitLabApi,
         ILogger<GitLabService> logger)
     {
-        _httpClient = httpClient;
-        _configuration = configuration;
+        _gitLabApi = gitLabApi;
         _logger = logger;
-
-        ConfigureHttpClient();
-    }
-
-    /// <summary>
-    /// Configura o HttpClient com as configurações necessárias
-    /// </summary>
-    private void ConfigureHttpClient()
-    {
-        _httpClient.BaseAddress = new Uri(_configuration.BaseUrl);
-        _httpClient.DefaultRequestHeaders.Add("PRIVATE-TOKEN", _configuration.AccessToken);
-        _httpClient.Timeout = TimeSpan.FromSeconds(_configuration.TimeoutSeconds);
-        _logger.LogInformation("GitLab Service configurado para: {BaseUrl}", _configuration.BaseUrl);
     }
 
     /// <summary>
@@ -54,28 +36,24 @@ public sealed class GitLabService
     {
         try
         {
-            // URL-encode do project ID e file path
             var encodedProjectId = Uri.EscapeDataString(projectId);
             var encodedFilePath = Uri.EscapeDataString(filePath);
             var refParam = string.IsNullOrWhiteSpace(@ref) ? "main" : @ref;
 
-            var url = $"/api/v4/projects/{encodedProjectId}/repository/files/{encodedFilePath}?ref={Uri.EscapeDataString(refParam)}";
-
             _logger.LogInformation("Buscando arquivo: {FilePath} do projeto: {ProjectId} ref: {Ref}", 
                 filePath, projectId, refParam);
 
-            var response = await _httpClient.GetAsync(url, cancellationToken);
-            response.EnsureSuccessStatusCode();
-
-            var fileContent = await response.Content.ReadFromJsonAsync<GitLabFileContent>(
-                cancellationToken: cancellationToken);
+            var fileContent = await _gitLabApi.GetFileAsync(
+                encodedProjectId,
+                encodedFilePath,
+                refParam,
+                cancellationToken);
 
             if (fileContent?.Content is null)
             {
                 throw new InvalidOperationException($"Conteúdo do arquivo '{filePath}' está vazio ou nulo");
             }
 
-            // Decodificar o conteúdo (GitLab retorna em Base64 por padrão)
             var decodedContent = fileContent.Encoding?.ToLowerInvariant() == "base64"
                 ? DecodeBase64(fileContent.Content)
                 : fileContent.Content;
@@ -85,16 +63,11 @@ public sealed class GitLabService
 
             return decodedContent;
         }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "Erro HTTP ao buscar arquivo: {FilePath}", filePath);
-            throw new InvalidOperationException(
-                $"Erro ao buscar arquivo '{filePath}': {ex.Message}", ex);
-        }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Erro inesperado ao buscar arquivo: {FilePath}", filePath);
-            throw;
+            _logger.LogError(ex, "Erro ao buscar arquivo: {FilePath}", filePath);
+            throw new InvalidOperationException(
+                $"Erro ao buscar arquivo '{filePath}': {ex.Message}", ex);
         }
     }
 
@@ -122,27 +95,64 @@ public sealed class GitLabService
             var encodedFilePath = Uri.EscapeDataString(filePath);
             var refParam = string.IsNullOrWhiteSpace(@ref) ? "main" : @ref;
 
-            var url = $"/api/v4/projects/{encodedProjectId}/repository/files/{encodedFilePath}?ref={Uri.EscapeDataString(refParam)}";
-
             _logger.LogInformation("Buscando metadados do arquivo: {FilePath}", filePath);
 
-            var response = await _httpClient.GetAsync(url, cancellationToken);
-            response.EnsureSuccessStatusCode();
+            var fileContent = await _gitLabApi.GetFileAsync(
+                encodedProjectId,
+                encodedFilePath,
+                refParam,
+                cancellationToken);
 
-            var fileContent = await response.Content.ReadFromJsonAsync<GitLabFileContent>(
-                cancellationToken: cancellationToken);
-
-            if (fileContent is null)
-            {
-                throw new InvalidOperationException($"Não foi possível obter metadados do arquivo '{filePath}'");
-            }
-
-            return fileContent;
+            return fileContent ?? throw new InvalidOperationException($"Não foi possível obter metadados do arquivo '{filePath}'");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Erro ao buscar metadados do arquivo: {FilePath}", filePath);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Lista arquivos e diretórios em um repositório
+    /// </summary>
+    /// <param name="projectId">ID ou caminho do projeto</param>
+    /// <param name="path">Caminho do diretório (opcional, vazio = raiz)</param>
+    /// <param name="ref">Branch, tag ou commit SHA (padrão: main)</param>
+    /// <param name="recursive">Se true, lista recursivamente todos os arquivos</param>
+    /// <param name="cancellationToken">Token de cancelamento</param>
+    /// <returns>Lista de arquivos e diretórios</returns>
+    public async Task<List<GitLabTreeItem>> GetRepositoryTreeAsync(
+        string projectId,
+        string? path = null,
+        string? @ref = null,
+        bool recursive = false,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var encodedProjectId = Uri.EscapeDataString(projectId);
+            var refParam = string.IsNullOrWhiteSpace(@ref) ? "main" : @ref;
+
+            _logger.LogInformation("Listando árvore do repositório: {ProjectId}, path: {Path}, ref: {Ref}, recursive: {Recursive}",
+                projectId, path ?? "/", refParam, recursive);
+
+            var tree = await _gitLabApi.GetRepositoryTreeAsync(
+                encodedProjectId,
+                refParam,
+                path,
+                recursive,
+                100,
+                cancellationToken);
+
+            _logger.LogInformation("Árvore obtida com sucesso: {Count} itens encontrados", tree.Count);
+
+            return tree;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Erro ao listar árvore do repositório: {ProjectId}", projectId);
+            throw new InvalidOperationException(
+                $"Erro ao listar árvore do repositório '{projectId}': {ex.Message}", ex);
         }
     }
 }

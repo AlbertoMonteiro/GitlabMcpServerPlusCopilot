@@ -6,15 +6,17 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Refit;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Configuration
-    .AddUserSecrets<Program>();
+var configuration = builder.Configuration;
 
-builder.Services.Configure<GitLabConfiguration>(builder.Configuration.GetSection("GitLab"));
+configuration.AddUserSecrets<Program>();
+
+builder.Services.Configure<GitLabConfiguration>(configuration.GetSection("GitLab"));
 
 builder.Services.AddOptionsWithValidateOnStart<GitLabConfiguration>()
     .Validate(config => string.IsNullOrWhiteSpace(config.AccessToken)
@@ -23,24 +25,37 @@ builder.Services.AddOptionsWithValidateOnStart<GitLabConfiguration>()
 
 builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<GitLabConfiguration>>().Value);
 
-builder.Services.AddHttpClient<GitLabService>((sp, client) =>
-{
-    var config = sp.GetRequiredService<IOptions<GitLabConfiguration>>().Value;
-    client.BaseAddress = new Uri(config.BaseUrl);
-    client.DefaultRequestHeaders.Add("PRIVATE-TOKEN", config.AccessToken);
-    client.Timeout = TimeSpan.FromSeconds(config.TimeoutSeconds);
-});
+builder.Services.AddRefitClient<IGitLabApi>()
+    .ConfigureHttpClient((sp, client) =>
+    {
+        var config = sp.GetRequiredService<IOptions<GitLabConfiguration>>().Value;
+        client.BaseAddress = new Uri(config.BaseUrl);
+        client.DefaultRequestHeaders.Add("PRIVATE-TOKEN", config.AccessToken);
+        client.Timeout = TimeSpan.FromSeconds(config.TimeoutSeconds);
+    });
 
 builder.Services.AddSingleton<GitLabService>();
 
-builder.Services
+var mcpConfig = builder.Services
     .AddMcpServer()
-    .WithStdioServerTransport()
-    .WithHttpTransport()
     .WithTools<GitLabRepositoryTools>();
 
+var useHttpTransport = configuration.GetValue<bool>("USE_HTTP", false);
+
+if (useHttpTransport)
+{
+    mcpConfig.WithHttpTransport();
+}
+else
+{
+    mcpConfig.WithStdioServerTransport();
+}
+
 var app = builder.Build();
-app.MapMcp();
+if (useHttpTransport)
+{
+    app.MapMcp();
+}
 
 var logger = app.Services.GetRequiredService<ILogger<Program>>();
 var config = app.Services.GetRequiredService<IOptions<GitLabConfiguration>>().Value;
