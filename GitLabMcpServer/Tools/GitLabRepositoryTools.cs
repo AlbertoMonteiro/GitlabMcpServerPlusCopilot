@@ -151,4 +151,52 @@ public sealed class GitLabRepositoryTools
                    $"- Seu token de acesso tem as permissões necessárias (read_repository)");
         }
     }
+
+    /// <summary>
+    /// Lista vulnerabilidades de um projeto GitLab
+    /// </summary>
+    /// <param name="projectId">ID ou caminho do projeto</param>
+    /// <param name="state">Filtrar por estado (detected, confirmed, resolved, dismissed, all)</param>
+    /// <param name="severity">Filtrar por severidade (info, unknown, low, medium, high, critical)</param>
+    /// <param name="reportType">Filtrar por tipo de relatório (sast, dependency_scanning, container_scanning, dast, etc.)</param>
+    /// <returns>Lista formatada de vulnerabilidades</returns>
+    [McpServerTool(UseStructuredContent = true)]
+    [Description("Lista vulnerabilidades detectadas em um projeto GitLab. " +
+                 "Permite filtrar por estado (detectada, confirmada, resolvida), severidade (crítica, alta, média, baixa) e tipo de relatório (SAST, dependências, etc.).")]
+    public async Task<ListVulnerabilitiesResult> ListVulnerabilities(
+        [Description("ID numérico ou caminho completo do projeto (ex: 'namespace/project' ou '123')")]
+        string projectId,
+
+        [Description("Filtrar por estado: 'detected' (detectada), 'confirmed' (confirmada), 'resolved' (resolvida), 'dismissed' (descartada), ou deixe vazio para todas")]
+        string? state = null,
+
+        [Description("Filtrar por severidade: 'critical', 'high', 'medium', 'low', 'info', 'unknown', ou deixe vazio para todas")]
+        string? severity = null,
+
+        [Description("Filtrar por tipo de relatório: 'sast' (análise estática), 'dependency_scanning' (dependências), " +
+                     "'container_scanning' (containers), 'dast' (análise dinâmica), 'secret_detection' (segredos), ou deixe vazio para todos")]
+        string? reportType = null)
+    {
+        try
+        {
+            var vulnerabilities = await _gitLabService.GetVulnerabilitiesAsync(
+                projectId,
+                state,
+                severity,
+                reportType);
+
+            return new ListVulnerabilitiesResult(vulnerabilities);
+        }
+        catch (Exception ex)
+        {
+            return new ListVulnerabilitiesResult(null, $"❌ Erro ao listar vulnerabilidades:\n{ex.Message}\n\n" +
+                   $"Verifique se:\n" +
+                   $"- O projeto '{projectId}' existe e você tem acesso\n" +
+                   $"- Seu token de acesso tem as permissões necessárias (read_security_resource)\n" +
+                   $"- O projeto tem o recurso de segurança habilitado\n" +
+                   $"- Existem scans de segurança executados no projeto");
+        }
+    }
 }
+
+

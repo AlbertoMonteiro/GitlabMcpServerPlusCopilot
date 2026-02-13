@@ -37,6 +37,24 @@ public interface IGitLabApi
         [Query] string @ref,
         [Query] string? path = null,
         [Query] bool recursive = false,
-        [Query] int perPage = 100,
+        [AliasAs("per_page")][Query] int perPage = 100,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lista vulnerabilidades de um projeto
+    /// </summary>
+    /// <param name="projectId">ID ou caminho do projeto (URL-encoded)</param>
+    /// <param name="state">Filtrar por estado: detected, confirmed, resolved, dismissed, all</param>
+    /// <param name="severity">Filtrar por severidade: info, unknown, low, medium, high, critical</param>
+    /// <param name="reportType">Filtrar por tipo de relatório: sast, dependency_scanning, container_scanning, dast, etc.</param>
+    /// <param name="perPage">Número de itens por página (padrão: 100, máximo: 100)</param>
+    /// <param name="cancellationToken">Token de cancelamento</param>
+    [Get("/api/v4/projects/{projectId}/vulnerabilities")]
+    Task<List<GitLabVulnerability>> GetVulnerabilitiesAsync(
+        string projectId,
+        [Query] string? state = null,
+        [Query] string? severity = null,
+        [AliasAs("report_type")][Query] string? reportType = null,
+        [AliasAs("per_page")][Query] int perPage = 100,
         CancellationToken cancellationToken = default);
 }

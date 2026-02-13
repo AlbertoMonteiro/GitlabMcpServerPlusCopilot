@@ -155,4 +155,49 @@ public sealed class GitLabService
                 $"Erro ao listar árvore do repositório '{projectId}': {ex.Message}", ex);
         }
     }
+
+    /// <summary>
+    /// Lista vulnerabilidades de um projeto
+    /// </summary>
+    /// <param name="projectId">ID ou caminho do projeto</param>
+    /// <param name="state">Filtrar por estado (detected, confirmed, resolved, dismissed, all)</param>
+    /// <param name="severity">Filtrar por severidade (info, unknown, low, medium, high, critical)</param>
+    /// <param name="reportType">Filtrar por tipo de relatório (sast, dependency_scanning, etc.)</param>
+    /// <param name="cancellationToken">Token de cancelamento</param>
+    /// <returns>Lista de vulnerabilidades</returns>
+    public async Task<List<GitLabVulnerability>> GetVulnerabilitiesAsync(
+        string projectId,
+        string? state = null,
+        string? severity = null,
+        string? reportType = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var encodedProjectId = Uri.EscapeDataString(projectId);
+
+            _logger.LogInformation("Listando vulnerabilidades do projeto: {ProjectId}, state: {State}, severity: {Severity}, reportType: {ReportType}",
+                projectId, state ?? "all", severity ?? "all", reportType ?? "all");
+
+            var vulnerabilities = await _gitLabApi.GetVulnerabilitiesAsync(
+                encodedProjectId,
+                state,
+                severity,
+                reportType,
+                100,
+                cancellationToken);
+
+            _logger.LogInformation("Vulnerabilidades obtidas com sucesso: {Count} encontradas", vulnerabilities.Count);
+
+            return vulnerabilities;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Erro ao listar vulnerabilidades do projeto: {ProjectId}", projectId);
+            throw new InvalidOperationException(
+                $"Erro ao listar vulnerabilidades do projeto '{projectId}': {ex.Message}", ex);
+        }
+    }
 }
+
+
