@@ -1,62 +1,102 @@
 # GitLab MCP Server
 
-Servidor MCP (Model Context Protocol) em C# para estender as funcionalidades do GitLab, fornecendo acesso à API REST do GitLab através do protocolo MCP.
+A Model Context Protocol (MCP) server written in C# to extend GitLab functionality, providing access to GitLab's REST API through the MCP protocol.
 
-## 🎯 Objetivo
+## 🎯 Purpose
 
-Este servidor MCP foi criado para suprir as limitações do servidor MCP oficial do GitLab, oferecendo acesso a funcionalidades adicionais da API REST do GitLab que não estão disponíveis no servidor padrão.
+This MCP server was created to address the limitations of the official GitLab MCP server, offering access to additional GitLab REST API features that are not available in the standard server.
 
-## ✨ Funcionalidades
+## ✨ Features
 
-### Ferramentas Disponíveis
+### Available Tools
 
-1. **GetFileContent** - Obtém o conteúdo de um arquivo do repositório
-   - Suporta qualquer branch, tag ou commit SHA
-   - Decodifica automaticamente arquivos Base64
-   - Retorna o conteúdo completo do arquivo
+1. **GetFileContent** - Retrieves file content from a repository
+   - Supports any branch, tag, or commit SHA
+   - Automatically decodes Base64 files
+   - Returns complete file content
 
-2. **GetFileMetadata** - Obtém metadados de um arquivo sem baixar o conteúdo
-   - Nome e caminho do arquivo
-   - Tamanho em bytes
+2. **GetFileMetadata** - Retrieves file metadata without downloading content
+   - File name and path
+   - Size in bytes
    - Encoding
-   - Blob ID e Commit ID
-   - Hash SHA256 do conteúdo
+   - Blob ID and Commit ID
+   - Content SHA256 hash
 
-## 🚀 Como Usar
+3. **ListRepositoryTree** - Lists files and directories in a repository
+   - Navigate through repository structure
+   - List contents of specific folders
+   - Recursive listing support
+   - Organized output with directories and files separated
 
-### Pré-requisitos
+4. **ListVulnerabilities** - Lists vulnerabilities detected in a project
+   - Filter by state (detected, confirmed, resolved, dismissed)
+   - Filter by severity (critical, high, medium, low, info, unknown)
+   - Filter by report type (SAST, dependency scanning, container scanning, DAST, secret detection)
+   - Supports GitLab Security features
 
-- .NET 9.0 SDK ou superior
-- Token de acesso pessoal do GitLab com permissões `read_api` ou `api`
+## 🚀 Getting Started
 
-### Configuração
+### Prerequisites
 
-1. **Configure as variáveis de ambiente:**
+- .NET 10 SDK or higher
+- GitLab Personal Access Token with `read_api` or `api` permissions
+- For vulnerabilities: `read_security_resource` permission
+
+### Configuration
+
+The server uses the modern .NET configuration system with `appsettings.json` and user secrets.
+
+1. **Configure using User Secrets (recommended for development):**
+
+```bash
+cd GitLabMcpServer
+dotnet user-secrets set "GitLab:AccessToken" "your-token-here"
+dotnet user-secrets set "GitLab:BaseUrl" "https://gitlab.com"
+dotnet user-secrets set "GitLab:TimeoutSeconds" "30"
+```
+
+2. **Or configure using `appsettings.json`:**
+
+```json
+{
+  "GitLab": {
+    "BaseUrl": "https://gitlab.com",
+    "AccessToken": "your-token-here",
+    "TimeoutSeconds": 30
+  }
+}
+```
+
+3. **Or use environment variables:**
+
+The server supports environment variables using the standard .NET configuration pattern:
 
 ```bash
 # Windows PowerShell
-$env:GITLAB_ACCESS_TOKEN="seu-token-aqui"
-$env:GITLAB_BASE_URL="https://gitlab.com"  # Opcional, padrão: https://gitlab.com
-$env:GITLAB_TIMEOUT_SECONDS="30"           # Opcional, padrão: 30
+$env:GITLAB__BASEURL="https://gitlab.com"
+$env:GITLAB__ACCESSTOKEN="your-token-here"
+$env:GITLAB__TIMEOUTSECONDS="30"
 ```
 
 ```bash
 # Linux/macOS
-export GITLAB_ACCESS_TOKEN="seu-token-aqui"
-export GITLAB_BASE_URL="https://gitlab.com"  # Opcional
-export GITLAB_TIMEOUT_SECONDS="30"           # Opcional
+export GITLAB__BASEURL="https://gitlab.com"
+export GITLAB__ACCESSTOKEN="your-token-here"
+export GITLAB__TIMEOUTSECONDS="30"
 ```
 
-2. **Execute o servidor:**
+> **Note:** Environment variables use double underscores (`__`) to represent nested configuration sections.
+
+4. **Run the server:**
 
 ```bash
 cd GitLabMcpServer
 dotnet run
 ```
 
-### Configuração no Copilot/Claude
+### GitHub Copilot Configuration
 
-Para usar este servidor MCP como extensor do servidor GitLab padrão, adicione a configuração no seu arquivo de configuração MCP:
+To use this MCP server as an extension to the standard GitLab server, add the configuration to your MCP configuration file:
 
 **Windows:** `%APPDATA%\Code\User\globalStorage\github.copilot-chat\mcpServers.json`
 
@@ -69,96 +109,133 @@ Para usar este servidor MCP como extensor do servidor GitLab padrão, adicione a
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-gitlab"]
     },
-    "gitlab-extended": {
+    "gitlab-plus": {
       "command": "dotnet",
-      "args": ["run", "--project", "C:\\caminho\\para\\GitLabMcpServer\\GitLabMcpServer.csproj"],
+      "args": ["run", "--project", "C:\\path\\to\\GitLabMcpServer\\GitLabMcpServer.csproj"],
       "env": {
-        "GITLAB_ACCESS_TOKEN": "seu-token-aqui",
-        "GITLAB_BASE_URL": "https://gitlab.com"
+        "GITLAB__ACCESSTOKEN": "your-token-here",
+        "GITLAB__BASEURL": "https://gitlab.com",
+        "GITLAB__TIMEOUTSECONDS": "30"
       }
     }
   }
 }
 ```
 
-## 📝 Exemplos de Uso
+## 📝 Usage Examples
 
-### Obter conteúdo de um arquivo
+### Get File Content
 
 ```
-Usando a ferramenta GitLab Extended:
-- Project ID: "namespace/project-name" ou "123"
+Using GitLab Plus tool:
+- Project ID: "namespace/project-name" or "123"
 - File Path: "src/Program.cs"
-- Ref: "main" (branch), "v1.0.0" (tag), ou SHA do commit
+- Ref: "main" (branch), "v1.0.0" (tag), or commit SHA
 ```
 
-### Obter metadados de um arquivo
+### Get File Metadata
 
 ```
-Retorna informações sobre o arquivo sem baixar o conteúdo completo:
-- Tamanho
-- Hash SHA256
+Returns file information without downloading complete content:
+- Size
+- SHA256 hash
 - Blob ID
 - Commit ID
 ```
 
-## 🏗️ Arquitetura
+### List Repository Tree
 
-O projeto segue boas práticas de desenvolvimento em C#:
+```
+Navigate repository structure:
+- List root: ListRepositoryTree("namespace/project")
+- List specific folder: ListRepositoryTree("namespace/project", "src")
+- Recursive listing: ListRepositoryTree("namespace/project", recursive: true)
+- Specific branch: ListRepositoryTree("namespace/project", ref: "develop")
+```
 
-- **C# 12+** com features modernas (records, file-scoped namespaces, etc.)
-- **.NET 9.0** (LTS)
-- **Injeção de Dependências** com Microsoft.Extensions.DependencyInjection
-- **Logging estruturado** com Microsoft.Extensions.Logging
-- **HttpClient** configurado com factory pattern
-- **Tratamento de erros** robusto
-- **Documentação XML** em todos os métodos públicos
+### List Vulnerabilities
 
-### Estrutura do Projeto
+```
+Security scanning results:
+- All vulnerabilities: ListVulnerabilities("namespace/project")
+- Critical detected: ListVulnerabilities("namespace/project", state: "detected", severity: "critical")
+- Dependency issues: ListVulnerabilities("namespace/project", reportType: "dependency_scanning")
+```
+
+## 🏗️ Architecture
+
+The project follows modern C# development best practices:
+
+- **C# 14** with modern features (records, file-scoped namespaces, primary constructors, etc.)
+- **.NET 10**
+- **Dependency Injection** with Microsoft.Extensions.DependencyInjection
+- **Structured Logging** with Microsoft.Extensions.Logging
+- **Refit** for typed HTTP clients
+- **IConfiguration** and Options Pattern for configuration
+- **Robust error handling**
+- **XML documentation** on all public methods
+
+### Project Structure
 
 ```
 GitLabMcpServer/
 ├── Models/
-│   ├── GitLabConfiguration.cs     # Configuração do servidor
-│   └── GitLabFileContent.cs       # DTOs da API do GitLab
+│   ├── GitLabConfiguration.cs        # Server configuration
+│   ├── GitLabFileContent.cs          # GitLab API DTOs
+│   ├── GitLabTreeItem.cs             # Repository tree items
+│   ├── GitLabVulnerability.cs        # Security vulnerabilities
+│   ├── GetFileContentResult.cs       # Tool results
+│   ├── ListRepositoryTreeResult.cs   # Tool results
+│   └── ListVulnerabilitiesResult.cs  # Tool results
 ├── Services/
-│   └── GitLabService.cs           # Cliente da API REST do GitLab
+│   ├── IGitLabApi.cs                 # Refit interface for GitLab API
+│   └── GitLabService.cs              # GitLab REST API client
 ├── Tools/
-│   └── GitLabRepositoryTools.cs   # Ferramentas MCP expostas
-└── Program.cs                     # Ponto de entrada e configuração
+│   └── GitLabRepositoryTools.cs      # MCP tools exposed
+├── appsettings.json                  # Default configuration
+└── Program.cs                        # Entry point and configuration
 ```
 
-## 🔧 Desenvolvimento
+## 🔧 Development
 
-### Adicionar Novas Ferramentas
+### Adding New Tools
 
-1. Adicione novos métodos na classe `GitLabService` para chamar a API do GitLab
-2. Exponha as ferramentas na classe `GitLabRepositoryTools` com os atributos `[McpServerTool]`
-3. As ferramentas serão automaticamente registradas e disponibilizadas
+1. Add a new endpoint to `IGitLabApi` interface with Refit attributes
+2. Add corresponding method in `GitLabService` to call the API
+3. Expose the tool in `GitLabRepositoryTools` class with `[McpServerTool]` attribute
+4. Tools will be automatically registered and made available
 
-### Exemplo de Nova Ferramenta
+### Example of a New Tool
 
 ```csharp
-[McpServerTool]
-[Description("Descrição da sua ferramenta")]
-public async Task<string> MinhaNovaFerramenta(
-    [Description("Descrição do parâmetro")] string parametro)
+[McpServerTool(UseStructuredContent = true)]
+[Description("Your tool description")]
+public async Task<YourResult> YourNewTool(
+    [Description("Parameter description")] string parameter)
 {
-    // Implementação
-    return resultado;
+    try
+    {
+        var result = await _gitLabService.YourMethodAsync(parameter);
+        return new YourResult(result);
+    }
+    catch (Exception ex)
+    {
+        return new YourResult(null, $"❌ Error: {ex.Message}");
+    }
 }
 ```
 
-## 📚 Referências
+## 📚 References
 
-- [API REST do GitLab](https://docs.gitlab.com/api/api_resources/)
+- [GitLab REST API](https://docs.gitlab.com/api/api_resources/)
 - [Model Context Protocol](https://modelcontextprotocol.io/)
 - [Microsoft Learn - MCP Server](https://learn.microsoft.com/en-us/dotnet/ai/quickstarts/build-mcp-server)
+- [Refit - The automatic type-safe REST library](https://github.com/reactiveui/refit)
 
-## 📄 Licença
+## 📄 License
 
-Este projeto é fornecido "como está" para uso pessoal e educacional.
+This project is licensed under the MIT License.
 
-## 🤝 Contribuindo
+## 🤝 Contributing
 
-Sinta-se à vontade para abrir issues ou pull requests com melhorias, novas ferramentas ou correções de bugs.
+Feel free to open issues or pull requests with improvements, new tools, or bug fixes.
